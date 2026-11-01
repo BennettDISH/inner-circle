@@ -50,6 +50,12 @@ app.use(helmet({
   },
 }));
 app.use(cors());
+// What the API answers is someone's circles, join codes and requests: a browser keeps none of it
+// (a shared computer, after signing out). A photo sets its own cache, on purpose, in its route.
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);

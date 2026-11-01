@@ -155,6 +155,9 @@ const checks = securityChecks({
   // No crossSite. The session is a Bearer token the page reads from localStorage, and no route sets or
   // reads a cookie, so a browser adds nothing to another site's request. A cookie session would change
   // that: the test below fails then, and this check has to come on with a guard.
+  // A photo's cache is on purpose: its key is random and never reused, and it's `private`, kept only
+  // in the member's own browser (tested below).
+  noStore: { except: ['GET /api/listings/:id/photos/:photoId'] },
   owned: {
     params: { id: () => annsCircle.id, photoId: () => annsPhoto.id },
     // Takes only the asker out: a stranger's call answers 200 and changes nothing (tested below).
@@ -186,6 +189,25 @@ test('the session is the Authorization header and nothing else, so another site 
   assert.equal(signedIn.headers['set-cookie'], undefined);
   // Open CORS is fine only while nothing goes with the request by itself.
   assert.equal(signedIn.headers['access-control-allow-credentials'], undefined);
+});
+
+test("what the no-store walk can't reach is no-store too, and a photo keeps its own cache", async () => {
+  // Needs a query, so the walk's plain address only gets a 400.
+  const list = await ann.as('GET', `/api/listings?circle_id=${annsCircle.id}`);
+  assert.equal(list.status, 200);
+  assert.equal(list.headers['cache-control'], 'no-store');
+  // Holds the token.
+  const signedIn = await send(base, '/api/auth/login', { method: 'POST', body: ann.login });
+  assert.equal(signedIn.status, 200);
+  assert.equal(signedIn.headers['cache-control'], 'no-store');
+  // The mount takes any case, so the middleware has to as well.
+  const shouted = await send(base, '/API/CIRCLES', { headers: ann.headers });
+  assert.equal(shouted.status, 200);
+  assert.equal(shouted.headers['cache-control'], 'no-store');
+
+  const photo = await readPhoto(ann, annsListing, annsPhoto);
+  assert.equal(photo.status, 200);
+  assert.equal(photo.headers['cache-control'], 'private, max-age=31536000, immutable');
 });
 
 test('a guest gets no token and leaves no profile', async () => {
