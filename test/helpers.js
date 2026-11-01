@@ -13,7 +13,7 @@ import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const CLIENT_ID = 'test-client';
-const CLIENT_SECRET = 'test-secret';
+export const CLIENT_SECRET = 'test-secret';
 export const JWT_SECRET = 'test-jwt-secret';
 export const APP_BASE_URL = 'http://app.test';
 
@@ -61,7 +61,7 @@ function matchPostgresOnErrors(pglite) {
   };
 }
 
-async function startPostgres() {
+export async function startPostgres() {
   const pglite = await PGlite.create();
   matchPostgresOnErrors(pglite);
   const server = new PGLiteSocketServer({ db: pglite, port: 0, host: '127.0.0.1', maxConnections: 20 });
@@ -87,7 +87,7 @@ async function startPostgres() {
 // issueGuestCode() for someone who picked "Continue as guest" on Waypoint's own sign-in page.
 // A register under a `guest-` username comes back flagged is_guest, to prove the app refuses
 // that on every route.
-async function startWaypoint() {
+export async function startWaypoint() {
   let nextId = 1000;
   const accounts = new Map(); // email -> account with password
   const codes = new Map(); // code -> account
