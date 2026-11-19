@@ -4,6 +4,7 @@ import { api } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { shrinkImage } from '../lib/shrinkImage';
 import { MAX_PHOTOS } from '../components/ListingPhotos';
+import { capNear, LISTINGS_FULL, TEXT_MAX, TAGS_MAX, TAG_MAX } from '../lib/limits';
 
 export default function CreateListing() {
   const { id: circleId } = useParams();
@@ -11,6 +12,11 @@ export default function CreateListing() {
   const { photosEnabled } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // How near the account is to its listing cap, for a heads-up before posting.
+  const [cap, setCap] = useState(null);
+  useEffect(() => {
+    api.get('/api/listings/mine').then(d => setCap(d.limits?.listings || null)).catch(() => {});
+  }, []);
   // Photos picked before posting: shrunk Blobs with a preview, uploaded once the listing exists
   const [pending, setPending] = useState([]); // [{ blob, preview }]
   const pendingNow = useRef(pending);
@@ -84,6 +90,11 @@ export default function CreateListing() {
       
       <form onSubmit={handleSubmit} className="card">
         {error && <div className="alert alert--error" role="alert">{error}</div>}
+        {cap && capNear(cap) && (
+          <div className="alert alert--warning">
+            {cap.used >= cap.max ? LISTINGS_FULL : `You have ${cap.used} of the ${cap.max} listings one account can keep.`}
+          </div>
+        )}
 
         <div className="form-group">
           <label htmlFor="listing-kind">I have / I need</label>
@@ -128,6 +139,7 @@ export default function CreateListing() {
           <label htmlFor="listing-description">Description</label>
           <textarea
             id="listing-description"
+            maxLength={TEXT_MAX}
             value={formData.description} 
             onChange={e => setFormData({ ...formData, description: e.target.value })}
             placeholder="Provide some details..."
@@ -138,6 +150,7 @@ export default function CreateListing() {
           <label htmlFor="listing-availability">Availability / Terms</label>
           <input
             id="listing-availability"
+            maxLength={TEXT_MAX}
             value={formData.availability} 
             onChange={e => setFormData({ ...formData, availability: e.target.value })}
             placeholder="e.g. Free, Trade for coffee, Available weekends"
@@ -164,9 +177,10 @@ export default function CreateListing() {
         )}
 
         <div className="form-group">
-          <label htmlFor="listing-tags">Tags (comma-separated)</label>
+          <label htmlFor="listing-tags">Tags (comma-separated, up to {TAGS_MAX} of {TAG_MAX} characters)</label>
           <input
             id="listing-tags"
+            maxLength={TAGS_MAX * (TAG_MAX + 2)}
             value={formData.tags}
             onChange={e => setFormData({ ...formData, tags: e.target.value })}
             placeholder="e.g. garden, tools, weekend"

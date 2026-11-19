@@ -30,6 +30,20 @@ function limitWaypointTries(req, res, next) {
   next();
 }
 
+// Each sign-up makes a real Waypoint account, one that works on every app, so a script could
+// otherwise make them without end through this route. Each visitor address gets 5 sign-ups an
+// hour, every try counted (each one asks Waypoint); a family signing up together stays well
+// under it. Its own count: sign-ins and join codes don't use it up.
+const SIGNUPS_PER_HOUR = 5;
+const signups = createLimiter({ max: SIGNUPS_PER_HOUR, windowMs: 60 * 60 * 1000 });
+function limitSignups(req, res, next) {
+  if (signups.blocked(req.ip)) {
+    return res.status(429).json({ error: 'Too many sign-ups from this network. Try again in an hour.' });
+  }
+  signups.hit(req.ip);
+  next();
+}
+
 // The SPA route that renders AuthCallback and posts the code back to /sso-callback.
 const CALLBACK_PATH = '/auth/callback';
 
@@ -108,7 +122,7 @@ function signInFailed(err, res, next) {
   next(err);
 }
 
-router.post('/register', async (req, res, next) => {
+router.post('/register', limitSignups, async (req, res, next) => {
   try {
     await signIn(res, await centralRegister(req.body));
   } catch (err) {

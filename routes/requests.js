@@ -2,7 +2,8 @@ import { Router } from 'express';
 import pool, { toId } from '../config/db.js';
 import { authenticate } from '../middleware/auth.js';
 import { wrap } from '../middleware/wrap.js';
-import { textError, OWNER_IN_CIRCLE } from '../services/circles.js';
+import { textError, offsetOf, OWNER_IN_CIRCLE } from '../services/circles.js';
+import { REQUESTS_PER_LISTING_DAY, REQUESTS_PER_DAY, PAGE_SIZE } from '../src/lib/limits.js';
 
 const router = Router();
 
@@ -40,6 +41,19 @@ async function createRequest(client, listingId, userId, message) {
     [listingId, userId]
   );
   if (pending[0]) return { status: 409, error: 'You already have a pending request for this listing' };
+  // Cancelling and asking again can't go on without end: REQUESTS_PER_LISTING_DAY for one listing
+  // and REQUESTS_PER_DAY in all, in any 24 hours.
+  const { rows: [sent] } = await client.query(
+    `SELECT COUNT(*) FILTER (WHERE listing_id = $1)::int AS here, COUNT(*)::int AS total
+     FROM requests WHERE from_user_id = $2 AND created_at > CURRENT_TIMESTAMP - INTERVAL '24 hours'`,
+    [listingId, userId]
+  );
+  if (sent.here >= REQUESTS_PER_LISTING_DAY) {
+    return { status: 409, error: `You've asked for this listing ${REQUESTS_PER_LISTING_DAY} times today. Try again tomorrow.` };
+  }
+  if (sent.total >= REQUESTS_PER_DAY) {
+    return { status: 409, error: `You've sent ${REQUESTS_PER_DAY} requests today, the most one account can send in a day. Try again tomorrow.` };
+  }
 
   const { rows } = await client.query(
     `INSERT INTO requests (listing_id, from_user_id, to_user_id, message)
@@ -73,9 +87,12 @@ router.post('/', wrap(async (req, res) => {
   res.json({ request: outcome.request });
 }));
 
+// Newest first, PAGE_SIZE at a time from `offset`; `more` says whether there are others after.
 router.get('/', wrap(async (req, res) => {
   const direction = req.query.direction || 'incoming';
   const col = direction === 'outgoing' ? 'from_user_id' : 'to_user_id';
+  const offset = offsetOf(req.query.offset);
+  if (offset === null) return res.status(400).json({ error: 'Invalid offset' });
 
   const { rows } = await pool.query(
     `SELECT r.*, l.title AS listing_title, l.kind AS listing_kind, ${OWNER_IN_CIRCLE} AS owner_in_circle,
@@ -86,10 +103,11 @@ router.get('/', wrap(async (req, res) => {
      JOIN profiles fp ON fp.central_user_id = r.from_user_id
      JOIN profiles tp ON tp.central_user_id = r.to_user_id
      WHERE r.${col} = $1
-     ORDER BY r.created_at DESC`,
+     ORDER BY r.created_at DESC, r.id DESC
+     LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`,
     [req.user.central_user_id]
   );
-  res.json({ requests: rows });
+  res.json({ requests: rows.slice(0, PAGE_SIZE), more: rows.length > PAGE_SIZE });
 }));
 
 router.put('/:id', wrap(async (req, res) => {

@@ -361,6 +361,7 @@ a {
 
   &--error { background: rgba($danger, 0.1); color: $danger; border: 1px solid rgba($danger, 0.3); }
   &--success { background: rgba($success, 0.1); color: $success; border: 1px solid rgba($success, 0.3); }
+  &--warning { background: rgba(#d97706, 0.1); color: #92400e; border: 1px solid rgba(#d97706, 0.3); }
 }
 
 .divider {

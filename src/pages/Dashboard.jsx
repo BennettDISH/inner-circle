@@ -1,15 +1,34 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api';
+import { capNear, CIRCLES_FULL, CIRCLES_MADE_FULL } from '../lib/limits';
+
+// Heads-ups before the account's circle caps, from the list's `limits`.
+function capNotes(limits) {
+  const notes = [];
+  const { circles, made } = limits || {};
+  if (circles && capNear(circles)) {
+    notes.push(circles.used >= circles.max
+      ? CIRCLES_FULL
+      : `You're in ${circles.used} of the ${circles.max} circles one account can be in.`);
+  }
+  if (made && capNear(made)) {
+    notes.push(made.used >= made.max
+      ? CIRCLES_MADE_FULL
+      : `You've made ${made.used} of the ${made.max} circles one account can make.`);
+  }
+  return notes;
+}
 
 export default function Dashboard() {
   const [circles, setCircles] = useState([]);
+  const [limits, setLimits] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     api.get('/api/circles')
-      .then(data => setCircles(data.circles || []))
+      .then(data => { setCircles(data.circles || []); setLimits(data.limits || null); })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
@@ -24,6 +43,7 @@ export default function Dashboard() {
       </div>
 
       {error && <div className="alert alert--error" role="alert">{error}</div>}
+      {capNotes(limits).map(note => <div key={note} className="alert alert--warning">{note}</div>)}
 
       {circles.length === 0 ? (
         <div className="empty-state">

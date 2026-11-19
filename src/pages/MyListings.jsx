@@ -1,15 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import ListingPhotos from '../components/ListingPhotos';
+import { capNear, LISTINGS_FULL } from '../lib/limits';
 
 export default function MyListings() {
   const [listings, setListings] = useState([]);
+  const [max, setMax] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     api.get('/api/listings/mine')
-      .then(data => setListings(data.listings || []))
+      .then(data => { setListings(data.listings || []); setMax(data.limits?.listings?.max || null); })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
@@ -39,6 +41,13 @@ export default function MyListings() {
       <h1 className="page-title">My Listings</h1>
       
       {error && <div className="alert alert--error" role="alert">{error}</div>}
+      {max && capNear({ used: listings.length, max }) && (
+        <div className="alert alert--warning">
+          {listings.length >= max
+            ? LISTINGS_FULL
+            : `You have ${listings.length} of the ${max} listings one account can keep. Delete ones you no longer need before it fills up.`}
+        </div>
+      )}
 
       {listings.length === 0 ? (
         <div className="empty-state">

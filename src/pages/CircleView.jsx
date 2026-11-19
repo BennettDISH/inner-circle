@@ -9,7 +9,9 @@ export default function CircleView() {
   const { user } = useAuth();
   const [circle, setCircle] = useState(null);
   const [members, setMembers] = useState([]);
+  const [memberCount, setMemberCount] = useState(0);
   const [listings, setListings] = useState([]);
+  const [more, setMore] = useState(false); // more listings after the ones shown
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
@@ -23,11 +25,23 @@ export default function CircleView() {
       .then(([circleRes, listingsRes]) => {
         setCircle(circleRes.circle);
         setMembers(circleRes.members || []);
+        setMemberCount(circleRes.member_count ?? (circleRes.members || []).length);
         setListings(listingsRes.listings || []);
+        setMore(!!listingsRes.more);
       })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false));
   }, [id]);
+
+  const showMore = () => {
+    api.get(`/api/listings?circle_id=${id}&offset=${listings.length}`)
+      .then(res => {
+        // a listing posted meanwhile shifts the pages by one: don't show it twice
+        setListings(prev => [...prev, ...(res.listings || []).filter(l => !prev.some(p => p.id === l.id))]);
+        setMore(!!res.more);
+      })
+      .catch(err => alert(err.message));
+  };
 
   const leaveCircle = () => {
     if (!confirm(`Are you sure you want to leave ${circle.name}?`)) return;
@@ -75,13 +89,16 @@ export default function CircleView() {
       </div>
 
       <div className="tabs">
-        {[['all', 'All'], ['have', 'Offers'], ['need', 'Needs'], ['members', `Members (${members.length})`]].map(([key, label]) => (
+        {[['all', 'All'], ['have', 'Offers'], ['need', 'Needs'], ['members', `Members (${memberCount})`]].map(([key, label]) => (
           <button key={key} className={activeTab === key ? 'active' : ''} aria-pressed={activeTab === key} onClick={() => setActiveTab(key)}>
             {label}
           </button>
         ))}
       </div>
 
+      {activeTab === 'members' && memberCount > members.length && (
+        <p className="byline">Showing the first {members.length} of {memberCount} members.</p>
+      )}
       {activeTab === 'members' ? (
         <div className="card-grid">
           {members.map(member => (
@@ -150,6 +167,11 @@ export default function CircleView() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+      {activeTab !== 'members' && more && (
+        <div style={{ textAlign: 'center', marginTop: '1rem' }}>
+          <button className="btn btn--secondary" onClick={showMore}>Show more</button>
         </div>
       )}
     </div>

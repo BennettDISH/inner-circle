@@ -4,6 +4,7 @@ import { api } from '../services/api';
 export default function RequestsInbox() {
   const [incoming, setIncoming] = useState([]);
   const [outgoing, setOutgoing] = useState([]);
+  const [more, setMore] = useState({ incoming: false, outgoing: false }); // more after those shown
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('incoming');
@@ -16,6 +17,7 @@ export default function RequestsInbox() {
       .then(([incRes, outRes]) => {
         setIncoming(incRes.requests || []);
         setOutgoing(outRes.requests || []);
+        setMore({ incoming: !!incRes.more, outgoing: !!outRes.more });
       })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false));
@@ -25,6 +27,17 @@ export default function RequestsInbox() {
     api.put(`/api/requests/${id}`, { status })
       .then(res => {
         setList(list.map(r => r.id === id ? { ...r, status: res.request.status } : r));
+      })
+      .catch(err => alert(err.message));
+  };
+
+  const showMore = (direction) => {
+    const [list, setList] = direction === 'incoming' ? [incoming, setIncoming] : [outgoing, setOutgoing];
+    api.get(`/api/requests?direction=${direction}&offset=${list.length}`)
+      .then(res => {
+        // a request sent meanwhile shifts the pages by one: don't show it twice
+        setList(prev => [...prev, ...(res.requests || []).filter(r => !prev.some(p => p.id === r.id))]);
+        setMore(m => ({ ...m, [direction]: !!res.more }));
       })
       .catch(err => alert(err.message));
   };
@@ -39,10 +52,10 @@ export default function RequestsInbox() {
 
       <div className="tabs">
         <button className={activeTab === 'incoming' ? 'active' : ''} aria-pressed={activeTab === 'incoming'} onClick={() => setActiveTab('incoming')}>
-          Incoming ({incoming.length})
+          Incoming ({incoming.length}{more.incoming ? '+' : ''})
         </button>
         <button className={activeTab === 'outgoing' ? 'active' : ''} aria-pressed={activeTab === 'outgoing'} onClick={() => setActiveTab('outgoing')}>
-          Outgoing ({outgoing.length})
+          Outgoing ({outgoing.length}{more.outgoing ? '+' : ''})
         </button>
       </div>
 
@@ -91,6 +104,11 @@ export default function RequestsInbox() {
               )}
             </div>
           ))}
+        </div>
+      )}
+      {more[activeTab] && (
+        <div style={{ textAlign: 'center', marginTop: '1rem' }}>
+          <button className="btn btn--secondary" onClick={() => showMore(activeTab)}>Show more</button>
         </div>
       )}
     </div>

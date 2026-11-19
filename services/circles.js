@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { TEXT_MAX, TAGS_MAX, TAG_MAX, num } from '../src/lib/limits.js';
 
 // circles.name and listings.title are VARCHAR(255). A longer one made Postgres fail the insert
 // (a raw error on circles, a 500 on listings), so the routes check first. Postgres counts
@@ -13,12 +14,32 @@ export function nameError(value, label) {
   return null;
 }
 
-/** Why `value` can't go in a TEXT column (a description, a message), or null. Missing is fine. */
+/** Why `value` can't be a description, availability or message (TEXT_MAX characters, counted as
+ *  Postgres counts them), or null. Missing is fine. */
 export function textError(value, label) {
   if (value == null) return null;
   if (typeof value !== 'string') return `${label} must be text`;
+  if ([...value].length > TEXT_MAX) return `${label} must be ${num(TEXT_MAX)} characters or fewer`;
   if (value.includes('\0')) return `${label} has a character that can't be saved`;
   return null;
+}
+
+/** Why `tags` can't be a listing's tags (a list of up to TAGS_MAX strings of TAG_MAX characters),
+ *  or null. Missing is fine. */
+export function tagsError(tags) {
+  if (tags == null) return null;
+  if (!Array.isArray(tags) || !tags.every((t) => typeof t === 'string' && !t.includes('\0'))) {
+    return 'Tags must be a list of strings';
+  }
+  if (tags.length > TAGS_MAX) return `A listing can have up to ${TAGS_MAX} tags`;
+  if (tags.some((t) => [...t].length > TAG_MAX)) return `Each tag must be ${TAG_MAX} characters or fewer`;
+  return null;
+}
+
+/** Where a page of a list starts: `?offset=` as a whole number (0 when missing), or null. */
+export function offsetOf(value) {
+  if (value == null) return 0;
+  return typeof value === 'string' && /^\d{1,7}$/.test(value) ? Number(value) : null;
 }
 
 // Whether a listing's owner is still a member of its circle (SQL; `l` is the listing). A listing

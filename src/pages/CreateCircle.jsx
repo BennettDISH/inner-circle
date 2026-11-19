@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
+import { TEXT_MAX } from '../lib/limits';
 
 export default function CreateCircle() {
   const [name, setName] = useState('');
@@ -49,6 +50,7 @@ export default function CreateCircle() {
           <label htmlFor="circle-description">Description</label>
           <textarea
             id="circle-description"
+            maxLength={TEXT_MAX}
             value={description} 
             onChange={e => setDescription(e.target.value)} 
             placeholder="What is this circle for? (Optional)"
