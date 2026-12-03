@@ -24,7 +24,7 @@
     "pg": "^8.13.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-router-dom": "^7.1.1",
+    "react-router-dom": "^7.18.7",
     "sass": "^1.83.4"
   },
   "devDependencies": {
@@ -34,6 +34,6 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "fleet-kit": "file:vendor/fleet-kit-1.0.8.tgz",
-    "vite": "^6.0.7"
+    "vite": "^6.4.6"
   }
 }
